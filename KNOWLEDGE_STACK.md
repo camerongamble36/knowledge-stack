@@ -249,6 +249,7 @@
 | 2026-10-14 | **Free Dictionary API** (`api.dictionaryapi.dev`) | hover-define (desktop) | Free, keyless REST English dictionary (phonetics, senses, examples) from Wiktionary-derived data ([learn more](https://dictionaryapi.dev/)) | Primary online definition source; richer than WordNet with no key or billing | No SLA or published rate limits, donation-funded; CC BY-SA content; mitigated by WordNet fallback + local cache |
 | 2026-10-14 | **Open English WordNet** (bundled SQLite) | hover-define (desktop) | Maintained CC-BY-4.0 fork of Princeton WordNet: lemmas, glosses, examples, morphological exceptions ([learn more](https://en-word.net/)) | Instant offline backup when the network is slow/missing; exception lists give lemmatization for free | Adds ~15–35 MB; terse academic glosses, no slang, few proper nouns; needs a build-time conversion script |
 | 2026-10-14 | **launch_at_startup** (leanflutter) | hover-define (desktop) | Registers a Flutter desktop app as a login item on macOS/Windows/Linux ([learn more](https://pub.dev/packages/launch_at_startup)) | Lookup app should be ready in the tray after login | Another single-maintainer plugin; per-OS manual alternative exists (SMAppService / registry Run key / `.desktop` autostart) |
+| 2026-10-22 | **macOS Services** (`NSServices` + Swift `servicesProvider`) | hover-define (desktop) | macOS system feature that adds an app's action to the right-click → Services menu for selected text and hands the text straight to the app ([learn more](https://developer.apple.com/documentation/appkit/nsapplication/servicesprovider)) | Right-click "Define with Hover Define" in any Cocoa app or Chrome; receives the selection directly, so no Accessibility permission, no synthetic ⌘C and no clipboard use. No new dependency (Info.plist + ~40 lines of Swift in the Flutter runner) | macOS only (no Windows/Linux equivalent, so the hotkey stays primary); placement under the Services submenu is macOS's choice; some Electron/terminal apps don't offer it; registration is cached (install to /Applications, `pbs -update`) |
 
 ---
 
@@ -288,4 +289,4 @@
 
 ---
 
-*Last updated: 2026-10-14 | Maintained by Cam + Claude (project-sweep audit across 13 repos)*
+*Last updated: 2026-10-22 | Maintained by Cam + Claude (project-sweep audit across 13 repos)*
