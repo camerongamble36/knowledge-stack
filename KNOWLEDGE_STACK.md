@@ -254,6 +254,7 @@
 | 2026-10-22 | **crypto** (`^3.0.7`, dart-lang) | hover-define (desktop, P2) | Dart team's official hashing package (SHA-256 etc.) ([learn more](https://pub.dev/packages/crypto)) | Key the Explain cache by SHA-256 of the normalized passage so the passage text itself is never stored on disk; already resolved transitively (sqlite3, uuid), so declaring it adds no download. Beat a hand-written SHA-256 and a non-crypto FNV hash (collision risk) | Tiny, stable, first-party; only a direct-dependency declaration — keep the version aligned with the transitive one |
 | 2026-11-10 | **Angular** | Talon Verify assessment (C#/Angular/EF Core) | Google's opinionated TypeScript front-end framework with built-in components, DI, routing, forms and RxJS-based `HttpClient` ([learn more](https://angular.dev)) | Required by the Talon Verify technical assessment (claims list view for adjusters); already used before, so logged for provenance. The assessment mandates it; it was not chosen over React | Heavier and more opinionated than React; RxJS/observables and NgModule-vs-standalone conventions add a learning curve |
 | 2026-11-10 | **Entity Framework Core** | Talon Verify assessment (C#/Angular/EF Core) | Microsoft's ORM for .NET: maps C# classes to tables and queries through LINQ, with change tracking and migrations ([learn more](https://learn.microsoft.com/ef/core/)) | Required by the Talon Verify technical assessment (backend filtering and ranking on claims data); already used before, so logged for provenance. Dapper stays the house micro-ORM for raw-SQL work | Less SQL control than Dapper; easy to hit N+1 queries or client-side evaluation without `Include`/projections and `AsNoTracking` |
+| 2026-12-07 | **Supabase Realtime** (`postgres_changes`) | Chapters (two-way iPhone ↔ Mac sync) | Supabase's WebSocket service that streams Postgres row changes to subscribed clients, filtered by RLS ([learn more](https://supabase.com/docs/guides/realtime/postgres-changes)) | Cam asked for instant sync between devices. Realtime is already part of the Supabase backend, so it adds no service; it beat polling (slow, wasteful) and FCM pushes (more moving parts). Events only nudge a normal pull, and their payloads are ignored, so there is still one merge path | The socket can drop silently, so a 5-min fallback poll stays. Tables must be in the `supabase_realtime` publication or no events arrive. Each signed-in device holds a persistent connection |
 
 ---
 
@@ -293,4 +294,4 @@
 
 ---
 
-*Last updated: 2026-11-10 | Maintained by Cam + Claude (project-sweep audit across 13 repos)*
+*Last updated: 2026-12-07 | Maintained by Cam + Claude (project-sweep audit across 13 repos)*
