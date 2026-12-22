@@ -268,6 +268,7 @@
 | 2026-12-18 | **JUnit 5** | Portfolio plan (Angular + Spring Boot + AWS project) | The standard Java test framework, included in Spring Boot's test starter ([learn more](https://junit.org/junit5/)) | Comes with Spring Boot, so it is the default for testing the Spring Boot API | Spring's test slices and context loading can make tests slow if overused; Mockito is the usual companion for mocks |
 | 2026-12-18 | **AWS CDK** | Portfolio plan (Angular + Spring Boot + AWS project) | AWS Cloud Development Kit: defines AWS infrastructure in TypeScript or Java and deploys it through CloudFormation ([learn more](https://docs.aws.amazon.com/cdk/)) | Infrastructure as code for the AWS project in a language already known, instead of clicking through the console; chosen over Terraform to stay AWS-native for the cert | AWS-only; CloudFormation errors and stack rollbacks can be slow to debug; watch costs on deployed stacks |
 | 2026-12-18 | **Mermaid** | Portfolio plan (README architecture diagrams, all repos) | Diagrams written as text in Markdown that GitHub renders automatically ([learn more](https://mermaid.js.org/)) | Architecture and flow diagrams that live in the README and change with the code, with no image files to keep in sync | Limited layout control; complex diagrams get cramped; rendering differs slightly between GitHub and other viewers |
+| 2026-12-21 | **PGlite** (`@electric-sql/pglite` `0.4.6`, dev-only) | Everyday (database rule tests) | Real Postgres compiled to WebAssembly, running inside Node with no server ([learn more](https://pglite.dev)) | Tests migrations, row-level security and triggers in about a second, away from the live project; beat Docker + Supabase CLI (Docker isn't installed on this Mac) and testing on the live database | Not Supabase: `auth.users`, `auth.uid()` and the roles need small stand-ins. Each release line has its own Postgres version, so pin one that matches production (0.4.x is 17, 0.5.x is 18, 0.6.x is 19). One connection, so it can't test two sessions at once |
 
 ---
 
@@ -307,4 +308,4 @@
 
 ---
 
-*Last updated: 2026-12-18 | Maintained by Cam + Claude (project-sweep audit across 13 repos)*
+*Last updated: 2026-12-21 | Maintained by Cam + Claude (project-sweep audit across 13 repos)*
