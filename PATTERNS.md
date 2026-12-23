@@ -772,31 +772,40 @@ export async function resolveSession(studioQrId: string) {
 
 ## 8. On-device end-to-end encryption
 
-**Problem & when to use** — Privacy-first apps where the server must **never** see plaintext (journals, health, private notes), yet you still need sync/backup. 
+**Problem & when to use** — Privacy-first apps where the server must **never** see plaintext (journals, health, private notes), yet you still need sync, backup, new devices and recovery. Use the **e2ee-kit** rather than hand-rolling. Skip it when a server process must read the data (e.g. Everyday's agent connector): use PowerSync's on-device encryption plus an app lock instead.
 
-**Stack** — `encrypt` + `pointycastle` (Dart) · AES-256-GCM · PBKDF2 / HKDF key derivation · flutter_secure_storage · server stores ciphertext blobs only.
+**Stack** — **e2ee-kit** (`~/Desktop/work/personal/projects/e2ee-kit`: pure-Dart core + Flutter layer + Supabase template) · `encrypt` + `pointycastle` (AES-256-GCM, HKDF, PBKDF2, P-256 ECDH; per-device locks use the sealed box / ECIES pattern plus an `auth` check) · flutter_secure_storage · local_auth · `qr_flutter` + `mobile_scanner` (add a device by QR) · Supabase Postgres RPCs + Edge Functions (PIN guard, session revoke) · Drift, optionally PowerSync with its whole-DB encryption.
 
 **How to build it**
-1. Derive a content key from a user secret (passphrase, or a biometric-unlocked key) via PBKDF2; derive per-purpose subkeys with HKDF.
-2. Encrypt content client-side with AES-256-GCM — a **unique nonce per blob**; store nonce + auth tag alongside the ciphertext.
-3. Keep keys in `flutter_secure_storage` (Keychain / Keystore); never transmit them.
-4. Upload only ciphertext to Supabase Storage/Postgres, namespaced per user (`/{user_id}/{type}/{id}.enc`).
-5. If the server must process content, hand it a **one-time** key over mutual TLS, decrypt in-heap, then purge.
+1. Pull in e2ee-kit by version tag; apply its Supabase migration and deploy its two Edge Functions.
+2. Declare a `SealedSchema`: which columns are sealed. Ids, `user_id`, FKs, timestamps, `deleted_at` and `order_key` stay plain so sync works.
+3. Seal and open in the repository/DAO mapping layer with the row's **stable cross-device id** (never a device-local int). Each field is bound to app, table, column and row (AAD) and labelled with its key epoch: `ek1.<epoch>.<…>`.
+4. One random **data key per epoch**, locked separately for every trusted **device** (its own P-256 key pair). The PIN and the recovery code are devices too. Every locked copy carries an `auth` check, and the device list is MAC'd as numbered versions, so the server can't plant keys, add devices or undo removals.
+5. New device: **scan a QR** from an existing device; fallback **PIN** (6+ digits, server counts guesses, 10 tries); last resort **recovery code** (shown once, required at setup).
+6. Lost device: review the device list, revoke it, **change the key** (new recovery code, PIN re-entered), then reseal everything in the background with compare-and-swap (never clobbers an edit). Other devices keep working.
+7. Cloud AI only through the kit's gate: on-device first; cloud with the user's own key, sent from the phone, after consent to a versioned `DataScope`.
+8. TDD all of it: fixed test vectors, tamper tests, hostile-server scenarios, a no-secrets-in-logs test.
 
 ```mermaid
 flowchart TD
-    PIN["User PIN"] -->|"PBKDF2-HMAC-SHA256, 200k iters"| MK["Master key 256-bit<br/>in memory only"]
-    SALT[("Salt in flutter_secure_storage")] -.->|"re-derive on each unlock"| MK
-    MK -.-> KEEP{{"Key never leaves device"}}
-    PT["Plaintext bytes"] --> ENC["AES-256-GCM encrypt<br/>fresh 12-byte nonce per blob"]
-    MK --> ENC
-    ENC --> BLOB["Blob: nonce ‖ ciphertext ‖ tag"]
-    BLOB --> UP["Upload ciphertext only"]
-    UP --> STORE[("Supabase Storage<br/>user_id/type/id.enc")]
-    STORE -.->|"server sees ciphertext only"| SRV["Server / Supabase"]
+    DK["Data key, epoch e<br/>(random, in keyring)"] -->|"HKDF subkeys"| SEAL["Seal field: AES-256-GCM<br/>AAD = app/table/column/row"]
+    SEAL --> CT[("Supabase: ek1.e.… ciphertext<br/>plain ids, timestamps, order")]
+    DK -->|"ECIES per device + auth check"| ENV[("ek_envelopes")]
+    ENV --> PH["Phone"]
+    ENV --> MAC["Mac / iPad"]
+    ENV --> PIN["PIN device<br/>(needs server PIN guard)"]
+    ENV --> REC["Recovery-code device"]
+    LIST[("Device list, MAC'd versions")] -.->|"only listed devices get keys"| ENV
+    LOST["Device lost"] -->|"revoke + new epoch + reseal"| DK
 ```
 
+**Reference implementation** — `e2ee-kit` (design: `docs/superpowers/specs/2026-12-23-e2ee-kit-design.md`; code to follow). `chapters`: the original it was extracted from; moving onto the kit (it ends with a key change to epoch 2).
+
+**Gotchas / tradeoffs** — Losing every device **and** the PIN **and** the recovery code = data gone (true E2EE). GCM **nonce reuse is catastrophic**; the kit makes nonces, never callers. Opening an envelope proves nothing by itself; always check its `auth`. Background re-encryption must use compare-and-swap and reseal each device's local copy, or edits or old-epoch rows get lost. Full Supabase compromise (DB + function secrets) opens the PIN path; the recovery code and devices still hold. Plain metadata (dates, counts, sizes) still leaks. Format prefixes and HKDF info strings never change once shipped.
+
 **Examples**
+
+> These three show **Chapters today** (the legacy shape: no version label, no AAD, one key). The kit replaces them once it ships; keep them as the reference for reading Chapters' existing data.
 
 #### Example 1: Derive the master key from a PIN (PBKDF2) and a job key (HKDF)
 Key material never touches disk: PBKDF2 stretches the PIN into a 256-bit key; HKDF re-derives a one-time, job-scoped key from that master key for server jobs. Only the random salt is persisted (in secure storage); the keys live in memory.
@@ -855,10 +864,6 @@ await _supabase.storage.from('media').uploadBinary(
     _mediaPath(m.id), bytes, fileOptions: const FileOptions(upsert: true));
 ```
 *Source: chapters-mobile/lib/core/crypto/media_crypto_file.dart, lib/core/services/media_storage_service.dart (condensed)*
-
-**Reference implementation** — `chapters`: encrypted journal via `encrypt` + `pointycastle`; server-side AES-GCM decrypt-then-purge using HKDF-derived one-time keys over an mTLS job-key protocol.
-
-**Gotchas / tradeoffs** — Key loss = data loss (no server recovery) — design recovery deliberately. GCM **nonce reuse is catastrophic** — never reuse. Crypto is easy to get subtly wrong; keep it in one small, audited module.
 
 ---
 

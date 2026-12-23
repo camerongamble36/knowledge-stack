@@ -207,7 +207,7 @@
 ### Auth / Security
 - **HMAC-signed stateless tokens** — `node:crypto` signed payloads for anonymous/link access, constant-time compare _(lobbi, community, chorus)_ · [build](PATTERNS.md#6-hmac-signed-stateless-tokens)
 - **Internal API-key guard** — shared-secret service-to-service (Next ↔ Nest) _(lobbi, canvas, michelin, yogicam)_ · [build](PATTERNS.md#7-internal-api-key-guard)
-- **On-device end-to-end encryption** — AES-256-GCM + PBKDF2/HKDF, keys in secure storage, server stores only ciphertext _(chapters)_ · [build](PATTERNS.md#8-on-device-end-to-end-encryption)
+- **On-device end-to-end encryption** — via the shared **e2ee-kit**: per-epoch data key locked per device (P-256), QR / guarded-PIN / recovery-code new-device paths, key change on a lost device, AAD-bound sealed fields; server stores only ciphertext _(chapters, e2ee-kit)_ · [build](PATTERNS.md#8-on-device-end-to-end-encryption)
 
 ### Mobile / Data
 - **Flutter clean-layered with Riverpod** — Drift → repository/service → providers → UI, codegen via build_runner _(genesis, chapters, everyday)_ · [build](PATTERNS.md#9-flutter-clean-layered-with-riverpod)
@@ -272,6 +272,8 @@
 | 2026-12-22 | **App Intents** (Siri / Shortcuts) | Chapters (voice Pages) | Apple's Swift framework for exposing app actions to Siri, Shortcuts and Spotlight; an `AppShortcutsProvider` registers spoken phrases ([learn more](https://developer.apple.com/documentation/appintents)) | "Hey Siri, talk a page in Chapters" opens the app straight into recording; Siri hears only the phrase, never the Page | iOS 16 / macOS 13+; phrases must contain the app name; Swift-only, so it lives in the Runner targets |
 | 2026-12-22 | **Sealed box / ECIES** (pattern) | Chapters (voice inbox) | Encrypt to someone's public key with a throwaway key pair per message (ECDH → HKDF → AES-GCM), so the sender can lock but never unlock ([learn more](https://en.wikipedia.org/wiki/Integrated_Encryption_Scheme)) | Lets home speakers add Pages while holding no key that can read anything; built from P-256 ECDH + HKDF + AES-GCM already in `pointycastle` | No sender authentication on its own (paired device tokens cover that); a lost private key loses the inbox |
 | 2026-12-23 | **Apple Vision** (text recognition: `VNRecognizeTextRequest` / `RecognizeTextRequest`) | Everyday (Stage 3 handwriting-reading prototype) | Apple's built-in, on-device framework that finds and reads text in images, including handwriting ([learn more](https://developer.apple.com/documentation/vision/recognizing-text-in-images)) | Reads photographed paper to-do pages on the phone, free, with nothing leaving the device (P3); called from Flutter through a small Swift platform channel. Tried before cloud OCR (Google Cloud Vision, Azure) or a self-hosted model (Qwen-VL, PaddleOCR-VL) | Built for printed text first, so handwriting accuracy varies a lot by writer (the prototype measures it on Cam's pages); gives lines and boxes, not structure, so bullet/dash/triangle levels come from our own layout logic; Apple-only, Swift-only |
+| 2026-12-23 | **qr_flutter** | e2ee-kit (add a device) | Pure-Dart widget that draws QR codes ([learn more](https://pub.dev/packages/qr_flutter)) | The existing device shows a one-time link QR so a new device can join without typing anything; no native code, smallest option; beat hand-drawing QR | Payload is visible to any camera pointed at the screen, so the kit keeps it one-time and 5-minute |
+| 2026-12-23 | **mobile_scanner** | e2ee-kit (add a device) | Camera barcode/QR scanner for Flutter on iOS, Android and macOS ([learn more](https://pub.dev/packages/mobile_scanner)) | The new device scans the link QR; maintained and covers macOS; beat `qr_code_scanner` (unmaintained) | Native piece adds build size; needs camera permission strings (`NSCameraUsageDescription`, macOS camera entitlement) |
 
 ---
 
@@ -311,4 +313,4 @@
 
 ---
 
-*Last updated: 2026-12-23 | Maintained by Cam + Claude (Everyday Stage 3: Apple Vision)*
+*Last updated: 2026-12-23 | Maintained by Cam + Claude (Everyday Stage 3: Apple Vision; e2ee-kit design)*
